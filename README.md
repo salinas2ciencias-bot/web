@@ -1,4 +1,4 @@
-# web<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -185,6 +185,65 @@
     }
     .info-box p { font-size: 0.93rem; color: #334155; }
 
+    /* TABLAS DE HORARIOS */
+    .horarios-section {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #e2e8f0;
+    }
+    .horarios-section h3 {
+      color: var(--primary-dark);
+      font-size: 1.12rem;
+      margin-bottom: 0.35rem;
+    }
+    .nota-cruce {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .horarios-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.25rem;
+    }
+    .tabla-turno {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    .tabla-turno caption {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      padding: 0.65rem;
+      font-size: 0.98rem;
+    }
+    .tabla-turno.vesp caption {
+      background: var(--accent);
+    }
+    .tabla-turno th, .tabla-turno td {
+      padding: 0.55rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .tabla-turno th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 600;
+    }
+    .tabla-turno tr.fila-compartida {
+      background: #fef9c3;
+      font-weight: 600;
+    }
+
     .cta-row {
       margin-top: 1.5rem;
       display: flex;
@@ -279,6 +338,19 @@
     input[readonly] { background: #f1f5f9; color: #475569; }
     textarea { min-height: 110px; resize: vertical; }
 
+    .asistente-horario {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .asistente-horario small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 0.55rem;
+    }
+
     .alert {
       padding: 0.85rem 1rem;
       border-radius: 8px;
@@ -357,6 +429,56 @@
           <div class="info-box">
             <h3>📋 Pautas para Solicitudes</h3>
             <p>Consultá previamente la <strong>Agenda en Vivo</strong> para verificar que el laboratorio no esté ocupado en tu franja horaria y detallá claramente los reactivos o materiales necesarios.</p>
+          </div>
+        </div>
+
+        <!-- GRILLA DE HORARIOS DE CLASE -->
+        <div class="horarios-section">
+          <h3>🕒 Horarios de Clase por Turno</h3>
+          <p class="nota-cruce">
+            <strong>Importante:</strong> La franja de <strong>12:50 a 13:30</strong> corresponde simultáneamente a la <strong>8.ª hora del Turno Matutino</strong> y a la <strong>Hora 0 del Turno Vespertino</strong>. El sistema bloquea automáticamente superposiciones entre ambos turnos.
+          </p>
+
+          <div class="horarios-grid">
+            <table class="tabla-turno">
+              <caption>Turno Matutino (1.ª a 8.ª hora)</caption>
+              <thead>
+                <tr>
+                  <th>Hora / Módulo</th>
+                  <th>Horario</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>1.ª hora</td><td>07:30 – 08:15</td></tr>
+                <tr><td>2.ª hora</td><td>08:20 – 09:00</td></tr>
+                <tr><td>3.ª hora</td><td>09:00 – 09:40</td></tr>
+                <tr><td>4.ª hora</td><td>09:45 – 10:30</td></tr>
+                <tr><td>5.ª hora</td><td>10:40 – 11:25</td></tr>
+                <tr><td>6.ª hora</td><td>11:30 – 12:10</td></tr>
+                <tr><td>7.ª hora</td><td>12:10 – 12:50</td></tr>
+                <tr class="fila-compartida"><td>8.ª hora (= Hora 0 Vesp.)</td><td>12:50 – 13:30</td></tr>
+              </tbody>
+            </table>
+
+            <table class="tabla-turno vesp">
+              <caption>Turno Vespertino (Hora 0 a 7.ª hora)</caption>
+              <thead>
+                <tr>
+                  <th>Hora / Módulo</th>
+                  <th>Horario</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="fila-compartida"><td>Hora 0 (= 8.ª Mat.)</td><td>12:50 – 13:30</td></tr>
+                <tr><td>1.ª hora</td><td>13:30 – 14:15</td></tr>
+                <tr><td>2.ª hora</td><td>14:20 – 15:00</td></tr>
+                <tr><td>3.ª hora</td><td>15:00 – 15:40</td></tr>
+                <tr><td>4.ª hora</td><td>15:50 – 16:30</td></tr>
+                <tr><td>5.ª hora</td><td>16:30 – 17:10</td></tr>
+                <tr><td>6.ª hora</td><td>17:15 – 17:55</td></tr>
+                <tr><td>7.ª hora</td><td>17:55 – 18:35</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -465,6 +587,64 @@
             </div>
           </div>
 
+          <!-- ASISTENTE RÁPIDO DE MÓDULOS HORARIOS -->
+          <div class="asistente-horario">
+            <label style="margin-bottom:0.15rem;">⚡ Selección rápida por módulo de clase (opcional)</label>
+            <small>Elegí desde qué hora hasta qué hora vas a usar el laboratorio para completar el reloj automáticamente:</small>
+            <div class="form-grid">
+              <div>
+                <select id="modInicio" onchange="aplicarModulos()">
+                  <option value="">-- Módulo de inicio --</option>
+                  <optgroup label="Turno Matutino">
+                    <option value="07:30">Matutino - 1.ª hora (07:30)</option>
+                    <option value="08:20">Matutino - 2.ª hora (08:20)</option>
+                    <option value="09:00">Matutino - 3.ª hora (09:00)</option>
+                    <option value="09:45">Matutino - 4.ª hora (09:45)</option>
+                    <option value="10:40">Matutino - 5.ª hora (10:40)</option>
+                    <option value="11:30">Matutino - 6.ª hora (11:30)</option>
+                    <option value="12:10">Matutino - 7.ª hora (12:10)</option>
+                    <option value="12:50">Matutino - 8.ª hora (12:50)</option>
+                  </optgroup>
+                  <optgroup label="Turno Vespertino">
+                    <option value="12:50">Vespertino - Hora 0 (12:50)</option>
+                    <option value="13:30">Vespertino - 1.ª hora (13:30)</option>
+                    <option value="14:20">Vespertino - 2.ª hora (14:20)</option>
+                    <option value="15:00">Vespertino - 3.ª hora (15:00)</option>
+                    <option value="15:50">Vespertino - 4.ª hora (15:50)</option>
+                    <option value="16:30">Vespertino - 5.ª hora (16:30)</option>
+                    <option value="17:15">Vespertino - 6.ª hora (17:15)</option>
+                    <option value="17:55">Vespertino - 7.ª hora (17:55)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div>
+                <select id="modFin" onchange="aplicarModulos()">
+                  <option value="">-- Módulo de finalización --</option>
+                  <optgroup label="Turno Matutino">
+                    <option value="08:15">Matutino - Fin 1.ª hora (08:15)</option>
+                    <option value="09:00">Matutino - Fin 2.ª hora (09:00)</option>
+                    <option value="09:40">Matutino - Fin 3.ª hora (09:40)</option>
+                    <option value="10:30">Matutino - Fin 4.ª hora (10:30)</option>
+                    <option value="11:25">Matutino - Fin 5.ª hora (11:25)</option>
+                    <option value="12:10">Matutino - Fin 6.ª hora (12:10)</option>
+                    <option value="12:50">Matutino - Fin 7.ª hora (12:50)</option>
+                    <option value="13:30">Matutino - Fin 8.ª hora (13:30)</option>
+                  </optgroup>
+                  <optgroup label="Turno Vespertino">
+                    <option value="13:30">Vespertino - Fin Hora 0 (13:30)</option>
+                    <option value="14:15">Vespertino - Fin 1.ª hora (14:15)</option>
+                    <option value="15:00">Vespertino - Fin 2.ª hora (15:00)</option>
+                    <option value="15:40">Vespertino - Fin 3.ª hora (15:40)</option>
+                    <option value="16:30">Vespertino - Fin 4.ª hora (16:30)</option>
+                    <option value="17:10">Vespertino - Fin 5.ª hora (17:10)</option>
+                    <option value="17:55">Vespertino - Fin 6.ª hora (17:55)</option>
+                    <option value="18:35">Vespertino - Fin 7.ª hora (18:35)</option>
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+          </div>
+
           <div class="form-grid">
             <div class="form-group">
               <label for="horaInicio">Hora de inicio *</label>
@@ -500,7 +680,6 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz6U7sWTJNP_b-AvjvLJUS3D65yGzTBSRq6BRy2qRHV3TVnB5QFJRI5WuYpac154y4/exec";
     let listaDocentes = [];
 
-    // Inicialización al cargar la página
     document.addEventListener("DOMContentLoaded", () => {
       const hoy = new Date().toISOString().split("T")[0];
       document.getElementById("fecha").setAttribute("min", hoy);
@@ -520,6 +699,14 @@
       const indice = nombreTab === "inicio" ? 0 : (nombreTab === "agenda" ? 1 : 2);
       abrirTab(nombreTab, botones[indice]);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function aplicarModulos() {
+      const mIni = document.getElementById("modInicio").value;
+      const mFin = document.getElementById("modFin").value;
+      if (mIni) document.getElementById("horaInicio").value = mIni;
+      if (mFin) document.getElementById("horaFin").value = mFin;
+      chequearDisponibilidadEnVivo();
     }
 
     // 1. Cargar padrón de docentes activos
