@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario de Laboratorio – Liceo Salinas N.º 2</title>
+  <!-- Librería oficial para leer archivos .xlsx directo en el navegador -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-dark: #093256;
+      --accent: #0d9488;
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 1.4rem 1rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.4rem; }
+    header p { font-size: 0.9rem; opacity: 0.9; }
+    .btn-volver {
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      text-decoration: none;
+      padding: 0.6rem 1.05rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .btn-volver:hover { background: rgba(255,255,255,0.26); }
+
+    main {
+      max-width: 1100px;
+      margin: 1.6rem auto;
+      padding: 0 1rem 3rem;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      border: 1px solid #e2e8f0;
+    }
+    .controles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-bottom: 1.2rem;
+      align-items: center;
+    }
+    .buscador {
+      flex: 1 1 280px;
+      padding: 0.7rem 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    .buscador:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.12);
+    }
+    .select-hoja {
+      padding: 0.7rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.96rem;
+      background: #fff;
+    }
+    .contador {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+    .tabla-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th {
+      background: #f1f5f9;
+      color: var(--primary-dark);
+      font-weight: 700;
+      text-align: left;
+      padding: 0.7rem 0.85rem;
+      border-bottom: 2px solid #cbd5e1;
+      white-space: nowrap;
+    }
+    td {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    tr:hover td { background: #f8fafc; }
+    .estado-msg {
+      padding: 1rem;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>📦 Inventario del Laboratorio – Liceo Salinas N.º 2</h1>
+        <p>Consulta de materiales, reactivos y equipamiento disponible</p>
+      </div>
+      <!-- Reemplazá TU-USUARIO por el nombre de usuario de la cuenta del laboratorio -->
+      <a class="btn-volver" href="https://TU-USUARIO.github.io/WEB/">← Volver a Pedidos y Agenda</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="controles">
+        <input type="text" id="inputBuscar" class="buscador" placeholder="🔍 Buscar por nombre, fórmula, código, categoría o ubicación..." oninput="filtrarTabla()" />
+        <select id="selectHoja" class="select-hoja" style="display:none;" onchange="mostrarHoja(this.value)"></select>
+      </div>
+
+      <div id="contador" class="contador">Cargando archivo inventario.xlsx...</div>
+      <div id="contenedorTabla" class="tabla-scroll">
+        <div class="estado-msg">Leyendo planilla de inventario...</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let workbookGlobal = null;
+    let filasActuales = [];
+    let encabezadosActuales = [];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const respuesta = await fetch("inventario.xlsx?v=" + Date.now());
+        if (!respuesta.ok) {
+          throw new Error("No se encontró el archivo inventario.xlsx en el repositorio.");
+        }
+        const buffer = await respuesta.arrayBuffer();
+        workbookGlobal = XLSX.read(buffer, { type: "array" });
+
+        const hojas = workbookGlobal.SheetNames;
+        const selectHoja = document.getElementById("selectHoja");
+
+        if (hojas.length > 1) {
+          selectHoja.style.display = "inline-block";
+          hojas.forEach(nombre => {
+            const opt = document.createElement("option");
+            opt.value = nombre;
+            opt.textContent = "Categoría / Hoja: " + nombre;
+            selectHoja.appendChild(opt);
+          });
+        }
+
+        mostrarHoja(hojas[0]);
+      } catch (err) {
+        document.getElementById("contador").textContent = "";
+        document.getElementById("contenedorTabla").innerHTML =
+          `<div class="estado-msg" style="color:#991b1b;">⚠️ ${err.message} Verificá que el archivo subido se llame exactamente <strong>inventario.xlsx</strong>.</div>`;
+      }
+    });
+
+    function mostrarHoja(nombreHoja) {
+      const hoja = workbookGlobal.Sheets[nombreHoja];
+      const matriz = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "" });
+
+      // Busca la primera fila no vacía como encabezados
+      const idxHeader = matriz.findIndex(fila => fila.some(celda => String(celda).trim() !== ""));
+      if (idxHeader === -1) {
+        encabezadosActuales = [];
+        filasActuales = [];
+        renderizarTabla([]);
+        return;
+      }
+
+      encabezadosActuales = matriz[idxHeader].map((h, i) => String(h).trim() || `Columna ${i + 1}`);
+      filasActuales = matriz.slice(idxHeader + 1).filter(fila => fila.some(celda => String(celda).trim() !== ""));
+      filtrarTabla();
+    }
+
+    function filtrarTabla() {
+      const termino = document.getElementById("inputBuscar").value.toLowerCase().trim();
+      if (!termino) {
+        renderizarTabla(filasActuales);
+        return;
+      }
+      const filtradas = filasActuales.filter(fila =>
+        fila.some(celda => String(celda).toLowerCase().includes(termino))
+      );
+      renderizarTabla(filtradas);
+    }
+
+    function renderizarTabla(filas) {
+      const cont = document.getElementById("contenedorTabla");
+      const contador = document.getElementById("contador");
+
+      if (encabezadosActuales.length === 0) {
+        contador.textContent = "0 elementos";
+        cont.innerHTML = '<div class="estado-msg">Esta hoja está vacía.</div>';
+        return;
+      }
+
+      contador.textContent = `Mostrando ${filas.length} de ${filasActuales.length} registros`;
+
+      if (filas.length === 0) {
+        cont.innerHTML = '<div class="estado-msg">No se encontraron materiales que coincidan con tu búsqueda.</div>';
+        return;
+      }
+
+      let html = "<table><thead><tr>";
+      encabezadosActuales.forEach(col => {
+        html += `<th>${escaparHTML(col)}</th>`;
+      });
+      html += "</tr></thead><tbody>";
+
+      filas.forEach(fila => {
+        html += "<tr>";
+        encabezadosActuales.forEach((_, i) => {
+          html += `<td>${escaparHTML(fila[i] ?? "")}</td>`;
+        });
+        html += "</tr>";
+      });
+
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    }
+
+    function escaparHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
