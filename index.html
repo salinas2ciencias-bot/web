@@ -261,6 +261,10 @@
       cursor: pointer;
     }
     .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
     .btn-secondary {
       background: #e2e8f0;
       color: var(--text);
@@ -384,8 +388,7 @@
           <p>Salinas, Canelones · Portal de Gestión y Reservas</p>
         </div>
       </div>
-      <!-- Reemplazá el href con el enlace definitivo a tu inventario WEB-DOCENTE cuando esté publicado -->
-      <a class="btn-inventario" href="https://github.com" target="_blank" rel="noopener">
+      <a class="btn-inventario" href="https://salinas2ciencias-bot.github.io/web-docente/" target="_blank" rel="noopener">
         📦 Ver Inventario de Materiales
       </a>
     </div>
@@ -509,7 +512,7 @@
       <div class="card">
         <h2>Solicitud de Laboratorio y Materiales</h2>
         <p style="font-size:0.92rem; color:var(--muted); margin-bottom:1.2rem;">
-          Si ya figurás como docente activo, seleccioná tu nombre para autocompletar tus datos. Si es tu primera vez, seleccioná "Nuevo docente / Otro" y tu pedido quedará pendiente de validación.
+          Si ya figurás como docente activo, seleccioná tu nombre para autocompletar tus datos. Si es tu primera vez, seleccioná "Nuevo docente / Ingresar datos manualmente" y tu pedido quedará pendiente de validación.
         </p>
 
         <form id="formPedido" onsubmit="enviarPedido(event)">
@@ -648,12 +651,12 @@
           <div class="form-grid">
             <div class="form-group">
               <label for="horaInicio">Hora de inicio *</label>
-              <input type="time" id="horaInicio" required onchange="chequearDisponibilidadEnVivo()" />
+              <input type="time" id="horaInicio" required onchange="onCambioHoraManual('modInicio')" />
             </div>
 
             <div class="form-group">
               <label for="horaFin">Hora final *</label>
-              <input type="time" id="horaFin" required onchange="chequearDisponibilidadEnVivo()" />
+              <input type="time" id="horaFin" required onchange="onCambioHoraManual('modFin')" />
             </div>
           </div>
 
@@ -679,10 +682,19 @@
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz6U7sWTJNP_b-AvjvLJUS3D65yGzTBSRq6BRy2qRHV3TVnB5QFJRI5WuYpac154y4/exec";
     let listaDocentes = [];
+    let reqDisponibilidadId = 0;
+    let hayConflictoHorario = false;
 
     document.addEventListener("DOMContentLoaded", () => {
-      const hoy = new Date().toISOString().split("T")[0];
+      // Fecha mínima calculada en hora local de Uruguay (evita el desfase UTC después de las 21:00)
+      const hoy = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Montevideo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date());
       document.getElementById("fecha").setAttribute("min", hoy);
+
       cargarDocentes();
       cargarAgenda();
     });
@@ -706,6 +718,11 @@
       const mFin = document.getElementById("modFin").value;
       if (mIni) document.getElementById("horaInicio").value = mIni;
       if (mFin) document.getElementById("horaFin").value = mFin;
+      chequearDisponibilidadEnVivo();
+    }
+
+    function onCambioHoraManual(selectId) {
+      document.getElementById(selectId).value = "";
       chequearDisponibilidadEnVivo();
     }
 
@@ -737,6 +754,8 @@
         document.getElementById("cedula").value = "";
         document.getElementById("nombre").value = "";
         document.getElementById("correo").value = "";
+        document.getElementById("telefono").value = "";
+        document.getElementById("asignatura").selectedIndex = 0;
         return;
       }
       const doc = listaDocentes[Number(idx)];
@@ -744,6 +763,9 @@
         document.getElementById("cedula").value = doc.cedula || "";
         document.getElementById("nombre").value = doc.nombre || "";
         document.getElementById("correo").value = doc.correo || "";
+        if (doc.telefono) {
+          document.getElementById("telefono").value = doc.telefono;
+        }
         if (doc.asignatura) {
           const selAsig = document.getElementById("asignatura");
           for (let i = 0; i < selAsig.options.length; i++) {
@@ -778,13 +800,15 @@
 
         contenedor.innerHTML = "";
         data.eventos.forEach(ev => {
-          const esPendiente = ev.titulo.startsWith("PENDIENTE");
+          const titulo = String(ev.titulo || "(Sin título)");
+          const descripcion = String(ev.descripcion || "");
+          const esPendiente = titulo.startsWith("PENDIENTE");
           const div = document.createElement("div");
           div.className = "evento-item" + (esPendiente ? " pendiente" : "");
           div.innerHTML = `
-            <div class="evento-fecha">📅 ${formatearFechaLatina(ev.fecha)} · ⏰ ${ev.inicio} a ${ev.fin} hs</div>
-            <div class="evento-titulo">${escaparHTML(ev.titulo)}</div>
-            <div class="evento-desc">${escaparHTML(ev.descripcion)}</div>
+            <div class="evento-fecha">📅 ${formatearFechaLatina(ev.fecha)} · ⏰ ${escaparHTML(ev.inicio)} a ${escaparHTML(ev.fin)} hs</div>
+            <div class="evento-titulo">${escaparHTML(titulo)}</div>
+            <div class="evento-desc">${escaparHTML(descripcion)}</div>
           `;
           contenedor.appendChild(div);
         });
@@ -795,44 +819,62 @@
       }
     }
 
-    // 3. Verificar disponibilidad en tiempo real antes de enviar
+    // 3. Verificar disponibilidad en tiempo real antes de enviar (con control de concurrencia)
     async function chequearDisponibilidadEnVivo() {
       const fecha = document.getElementById("fecha").value;
       const inicio = document.getElementById("horaInicio").value;
       const fin = document.getElementById("horaFin").value;
       const alerta = document.getElementById("alertaDisponibilidad");
+      const btn = document.getElementById("btnEnviar");
+
+      const currentReqId = ++reqDisponibilidadId;
+      hayConflictoHorario = false;
 
       if (!fecha || !inicio || !fin) {
         alerta.className = "alert";
+        btn.disabled = false;
         return;
       }
 
       if (fin <= inicio) {
         alerta.textContent = "⚠️ La hora final debe ser posterior a la hora de inicio.";
         alerta.className = "alert err";
+        hayConflictoHorario = true;
+        btn.disabled = true;
         return;
       }
 
       alerta.textContent = "Verificando disponibilidad del laboratorio...";
       alerta.className = "alert warn";
+      btn.disabled = false;
 
       try {
         const url = `${SCRIPT_URL}?action=disponibilidad&fecha=${encodeURIComponent(fecha)}&inicio=${encodeURIComponent(inicio)}&fin=${encodeURIComponent(fin)}`;
         const res = await fetch(url);
         const data = await res.json();
 
+        // Ignora respuestas viejas si el usuario ya cambió los campos
+        if (currentReqId !== reqDisponibilidadId) return;
+
         if (data.disponible) {
           alerta.textContent = "✅ El Laboratorio está disponible en esa fecha y franja horaria.";
           alerta.className = "alert ok";
+          hayConflictoHorario = false;
+          btn.disabled = false;
         } else {
           const choque = data.ocupados && data.ocupados.length > 0
-            ? `Ya está reservado de ${data.ocupados[0].inicio} a ${data.ocupados[0].fin} (${data.ocupados[0].titulo}).`
+            ? `Ya está reservado de ${data.ocupados[0].inicio} a ${data.ocupados[0].fin} (${data.ocupados[0].titulo || "Reserva"}).`
             : (data.motivo || "Horario no disponible.");
           alerta.textContent = "❌ Superposición detectada: " + choque;
           alerta.className = "alert err";
+          hayConflictoHorario = true;
+          btn.disabled = true;
         }
       } catch (err) {
+        if (currentReqId !== reqDisponibilidadId) return;
         alerta.className = "alert";
+        hayConflictoHorario = false;
+        btn.disabled = false;
       }
     }
 
@@ -844,18 +886,30 @@
 
       const payload = {
         tipoSolicitante: document.getElementById("tipoSolicitante").value,
-        cedula: document.getElementById("cedula").value,
-        nombre: document.getElementById("nombre").value,
-        correo: document.getElementById("correo").value,
-        telefono: document.getElementById("telefono").value,
+        cedula: document.getElementById("cedula").value.trim(),
+        nombre: document.getElementById("nombre").value.trim(),
+        correo: document.getElementById("correo").value.trim(),
+        telefono: document.getElementById("telefono").value.trim(),
         asignatura: document.getElementById("asignatura").value,
-        grupos: document.getElementById("grupos").value,
+        grupos: document.getElementById("grupos").value.trim(),
         espacio: document.getElementById("espacio").value,
         fecha: document.getElementById("fecha").value,
         horaInicio: document.getElementById("horaInicio").value,
         horaFin: document.getElementById("horaFin").value,
-        materiales: document.getElementById("materiales").value
+        materiales: document.getElementById("materiales").value.trim()
       };
+
+      if (!payload.horaInicio || !payload.horaFin || payload.horaFin <= payload.horaInicio) {
+        alerta.textContent = "⚠️ La hora final debe ser posterior a la hora de inicio.";
+        alerta.className = "alert err";
+        return;
+      }
+
+      if (hayConflictoHorario) {
+        alerta.textContent = "❌ No se puede enviar la solicitud porque el horario seleccionado presenta una superposición.";
+        alerta.className = "alert err";
+        return;
+      }
 
       btn.disabled = true;
       btn.textContent = "Procesando reserva...";
@@ -875,6 +929,7 @@
           document.getElementById("formPedido").reset();
           document.getElementById("espacio").value = "Laboratorio (Espacio único)";
           document.getElementById("alertaDisponibilidad").className = "alert";
+          hayConflictoHorario = false;
           cargarAgenda();
           cargarDocentes();
         } else {
@@ -885,14 +940,14 @@
         alerta.textContent = "❌ Error de conexión al enviar el pedido: " + err.message;
         alerta.className = "alert err";
       } finally {
-        btn.disabled = false;
+        btn.disabled = hayConflictoHorario;
         btn.textContent = "Enviar Solicitud y Agendar";
       }
     }
 
     function formatearFechaLatina(iso) {
       if (!iso) return "";
-      const [y, m, d] = iso.split("-");
+      const [y, m, d] = String(iso).split("-");
       return `${d}/${m}/${y}`;
     }
 
